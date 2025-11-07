@@ -1,0 +1,1659 @@
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.data.UserRepository
+import com.example.digitalsecurity.util.Logger
+
+class LoginActivity : AppCompatActivity() {
+
+    private lateinit var emailInput: EditText
+    private lateinit var passwordInput: EditText
+    private lateinit var loginButton: Button
+    private val userRepository = UserRepository()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_login)
+
+        emailInput = findViewById(R.id.inputEmail)
+        passwordInput = findViewById(R.id.inputPassword)
+        loginButton = findViewById(R.id.btnLogin)
+
+        loginButton.setOnClickListener {
+            val email = emailInput.text.toString()
+            val password = passwordInput.text.toString()
+
+            if (email.isNotEmpty() && password.isNotEmpty()) {
+                val success = userRepository.login(email, password)
+                if (success) {
+                    Logger.logEvent(email, "User logged in")
+                    Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(this, ProfileActivity::class.java))
+                    finish()
+                } else {
+                    Logger.logEvent(email, "Login failed")
+                    Toast.makeText(this, "Invalid credentials", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <EditText
+        android:id="@+id/inputEmail"
+        android:hint="Email"
+        android:textColor="#FFFFFF"
+        android:inputType="textEmailAddress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"/>
+
+    <EditText
+        android:id="@+id/inputPassword"
+        android:hint="Password"
+        android:textColor="#FFFFFF"
+        android:inputType="textPassword"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"/>
+
+    <Button
+        android:id="@+id/btnLogin"
+        android:text="Login"
+        android:backgroundTint="#0078D7"
+        android:textColor="#FFFFFF"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+package com.example.digitalsecurity.data
+
+class UserRepository {
+    private val dummyEmail = "admin@example.com"
+    private val dummyPassword = "123456"
+
+    fun login(email: String, password: String): Boolean {
+        return email == dummyEmail && password == dummyPassword
+    }
+}
+package com.example.digitalsecurity.util
+
+import android.util.Log
+import java.text.SimpleDateFormat
+import java.util.*
+
+object Logger {
+    fun logEvent(user: String, event: String) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        Log.i("DigitalSecurity", "$timestamp | User=$user | Event=$event")
+    }
+}
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Button
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.data.UserRepository
+import com.example.digitalsecurity.util.Logger
+
+class ProfileActivity : AppCompatActivity() {
+
+    private lateinit var emailView: TextView
+    private lateinit var roleView: TextView
+    private lateinit var logoutButton: Button
+    private val userRepository = UserRepository()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_profile)
+
+        emailView = findViewById(R.id.txtEmail)
+        roleView = findViewById(R.id.txtRole)
+        logoutButton = findViewById(R.id.btnLogout)
+
+        // نمایش اطلاعات کاربر
+        val user = userRepository.getCurrentUser()
+        if (user != null) {
+            emailView.text = user.email
+            roleView.text = user.role
+            Logger.logEvent(user.email, "Profile viewed")
+        }
+
+        logoutButton.setOnClickListener {
+            userRepository.logout()
+            Logger.logEvent(user?.email ?: "Unknown", "User logged out")
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
+        }
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/txtEmail"
+        android:text="Email"
+        android:textSize="18sp"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="8dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/txtRole"
+        android:text="Role"
+        android:textSize="16sp"
+        android:textColor="#BBBBBB"
+        android:layout_marginBottom="24dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/btnLogout"
+        android:text="Logout"
+        android:backgroundTint="#FF3B30"
+        android:textColor="#FFFFFF"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+package com.example.digitalsecurity.model
+
+data class User(
+    val email: String,
+    val role: String = "User"
+)
+package com.example.digitalsecurity.data
+
+import com.example.digitalsecurity.model.User
+
+class UserRepository {
+    private val dummyEmail = "admin@example.com"
+    private val dummyPassword = "123456"
+    private var currentUser: User? = null
+
+    fun login(email: String, password: String): Boolean {
+        return if (email == dummyEmail && password == dummyPassword) {
+            currentUser = User(email, "Admin")
+            true
+        } else {
+            false
+        }
+    }
+
+    fun getCurrentUser(): User? {
+        return currentUser
+    }
+
+    fun logout() {
+        currentUser = null
+    }
+}
+package com.example.digitalsecurity.util
+
+import android.content.Context
+import android.util.Log
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+
+object Logger {
+    private const val LOG_FILE_NAME = "security_log.txt"
+
+    fun logEvent(user: String, event: String) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        val logMessage = "$timestamp | User=$user | Event=$event"
+        Log.i("DigitalSecurity", logMessage)
+    }
+
+    fun saveLogToFile(context: Context, user: String, event: String) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        val logMessage = "$timestamp | User=$user | Event=$event\n"
+        val logFile = File(context.filesDir, LOG_FILE_NAME)
+        logFile.appendText(logMessage)
+    }
+
+    fun readLogs(context: Context): String {
+        val logFile = File(context.filesDir, LOG_FILE_NAME)
+        return if (logFile.exists()) logFile.readText() else "No logs yet."
+    }
+}
+package com.example.digitalsecurity
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.Logger
+
+class LogsActivity : AppCompatActivity() {
+
+    private lateinit var logTextView: TextView
+    private lateinit var refreshButton: Button
+    private lateinit var clearButton: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_logs)
+
+        logTextView = findViewById(R.id.txtLogs)
+        refreshButton = findViewById(R.id.btnRefresh)
+        clearButton = findViewById(R.id.btnClear)
+
+        loadLogs()
+
+        refreshButton.setOnClickListener {
+            loadLogs()
+        }
+
+        clearButton.setOnClickListener {
+            deleteFile("security_log.txt")
+            logTextView.text = "Logs cleared."
+        }
+    }
+
+    private fun loadLogs() {
+        val logs = Logger.readLogs(this)
+        logTextView.text = logs
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:gravity="center_horizontal"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:text="Security Logs"
+        android:textSize="20sp"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="16dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#1B2735"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/txtLogs"
+            android:text="Loading logs..."
+            android:textColor="#00FFCC"
+            android:textSize="14sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </ScrollView>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp">
+
+        <Button
+            android:id="@+id/btnRefresh"
+            android:text="Refresh"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"/>
+
+        <Button
+            android:id="@+id/btnClear"
+            android:text="Clear Logs"
+            android:backgroundTint="#FF3B30"
+            android:textColor="#FFFFFF"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"/>
+    </LinearLayout>
+</LinearLayout>
+<Button
+    android:id="@+id/btnViewLogs"
+    android:text="View Logs"
+    android:backgroundTint="#0078D7"
+    android:textColor="#FFFFFF"
+    android:layout_marginTop="12dp"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"/>
+val viewLogsButton: Button = findViewById(R.id.btnViewLogs)
+viewLogsButton.setOnClickListener {
+    startActivity(Intent(this, LogsActivity::class.java))
+}
+package com.example.digitalsecurity.data
+
+import retrofit2.Call
+import retrofit2.http.*
+
+data class LoginRequest(val email: String, val password: String)
+data class LoginResponse(val status: String, val token: String?)
+data class UserResponse(val email: String, val role: String)
+
+interface ApiService {
+
+    @POST("/auth/login")
+    fun login(@Body request: LoginRequest): Call<LoginResponse>
+
+    @GET("/auth/me")
+    fun getUserInfo(@Header("Authorization") token: String): Call<UserResponse>
+
+    @POST("/auth/logout")
+    fun logout(@Query("email") email: String): Call<Map<String, String>>
+}
+package com.example.digitalsecurity.data
+
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+object ApiClient {
+    private const val BASE_URL = "https://your-fastapi-server.com" // آدرس سرور FastAPI
+
+    val instance: ApiService by lazy {
+        val retrofit = Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+
+        retrofit.create(ApiService::class.java)
+    }
+}
+package com.example.digitalsecurity.data
+
+import com.example.digitalsecurity.model.User
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+
+class UserRepository {
+    private var currentUser: User? = null
+    private var token: String? = null
+
+    fun loginRemote(email: String, password: String, onResult: (Boolean, String?) -> Unit) {
+        val request = LoginRequest(email, password)
+        ApiClient.instance.login(request).enqueue(object : Callback<LoginResponse> {
+            override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
+                if (response.isSuccessful && response.body()?.status == "success") {
+                    token = response.body()?.token
+                    currentUser = User(email, "User")
+                    onResult(true, null)
+                } else {
+                    onResult(false, "Invalid credentials or server error")
+                }
+            }
+
+            override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
+                onResult(false, t.message)
+            }
+        })
+    }
+
+    fun getCurrentUser(): User? = currentUser
+    fun getToken(): String? = token
+
+    fun logoutRemote(email: String, onResult: (Boolean) -> Unit) {
+        ApiClient.instance.logout(email).enqueue(object : Callback<Map<String, String>> {
+            override fun onResponse(
+                call: Call<Map<String, String>>,
+                response: Response<Map<String, String>>
+            ) {
+                currentUser = null
+                token = null
+                onResult(response.isSuccessful)
+            }
+
+            override fun onFailure(call: Call<Map<String, String>>, t: Throwable) {
+                onResult(false)
+            }
+        })
+    }
+}
+loginButton.setOnClickListener {
+    val email = emailInput.text.toString()
+    val password = passwordInput.text.toString()
+
+    if (email.isNotEmpty() && password.isNotEmpty()) {
+        userRepository.loginRemote(email, password) { success, error ->
+            runOnUiThread {
+                if (success) {
+                    Logger.logEvent(email, "User logged in via API")
+                    Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(this, ProfileActivity::class.java))
+                    finish()
+                } else {
+                    Logger.logEvent(email, "Login failed: ${error ?: "unknown"}")
+                    Toast.makeText(this, "Login failed: ${error}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    } else {
+        Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show()
+    }
+}
+dependencies {
+    implementation "com.squareup.retrofit2:retrofit:2.9.0"
+    implementation "com.squareup.retrofit2:converter-gson:2.9.0"
+}
+package com.example.digitalsecurity.util
+
+import android.content.Context
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKeys
+
+object SecureStorage {
+
+    private const val PREFS_NAME = "secure_prefs"
+    private const val KEY_TOKEN = "auth_token"
+    private const val KEY_EMAIL = "user_email"
+
+    private fun getPrefs(context: Context) =
+        EncryptedSharedPreferences.create(
+            PREFS_NAME,
+            MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+            context,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+
+    fun saveToken(context: Context, token: String) {
+        getPrefs(context).edit().putString(KEY_TOKEN, token).apply()
+    }
+
+    fun saveEmail(context: Context, email: String) {
+        getPrefs(context).edit().putString(KEY_EMAIL, email).apply()
+    }
+
+    fun getToken(context: Context): String? {
+        return getPrefs(context).getString(KEY_TOKEN, null)
+    }
+
+    fun getEmail(context: Context): String? {
+        return getPrefs(context).getString(KEY_EMAIL, null)
+    }
+
+    fun clear(context: Context) {
+        getPrefs(context).edit().clear().apply()
+    }
+}
+dependencies {
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+}
+package com.example.digitalsecurity.data
+
+import android.content.Context
+import com.example.digitalsecurity.model.User
+import com.example.digitalsecurity.util.SecureStorage
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+
+class UserRepository(private val context: Context) {
+    private var currentUser: User? = null
+
+    fun loginRemote(email: String, password: String, onResult: (Boolean, String?) -> Unit) {
+        val request = LoginRequest(email, password)
+        ApiClient.instance.login(request).enqueue(object : Callback<LoginResponse> {
+            override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
+                if (response.isSuccessful && response.body()?.status == "success") {
+                    val token = response.body()?.token
+                    if (token != null) {
+                        SecureStorage.saveToken(context, token)
+                        SecureStorage.saveEmail(context, email)
+                    }
+                    currentUser = User(email, "User")
+                    onResult(true, null)
+                } else {
+                    onResult(false, "Invalid credentials or server error")
+                }
+            }
+
+            override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
+                onResult(false, t.message)
+            }
+        })
+    }
+
+    fun getCurrentUser(): User? {
+        val email = SecureStorage.getEmail(context)
+        return if (email != null) User(email, "User") else null
+    }
+
+    fun logoutRemote(onResult: (Boolean) -> Unit) {
+        val email = SecureStorage.getEmail(context)
+        if (email != null) {
+            ApiClient.instance.logout(email).enqueue(object : Callback<Map<String, String>> {
+                override fun onResponse(
+                    call: Call<Map<String, String>>,
+                    response: Response<Map<String, String>>
+                ) {
+                    SecureStorage.clear(context)
+                    currentUser = null
+                    onResult(true)
+                }
+
+                override fun onFailure(call: Call<Map<String, String>>, t: Throwable) {
+                    onResult(false)
+                }
+            })
+        } else {
+            SecureStorage.clear(context)
+            currentUser = null
+            onResult(true)
+        }
+    }
+}
+val success = userRepository.loginRemote(email, password) { success, error ->
+    runOnUiThread {
+        if (success) {
+            Logger.logEvent(email, "Login successful (encrypted token saved)")
+            startActivity(Intent(this, ProfileActivity::class.java))
+            finish()
+        } else {
+            Toast.makeText(this, "Login failed: $error", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+import random
+import time
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+class TwoFARequest(BaseModel):
+    email: str
+
+class TwoFAVerify(BaseModel):
+    email: str
+    code: str
+
+# ذخیره کدها در حافظه (تست)
+twofa_codes = {}
+
+@router.post("/2fa/request")
+async def request_2fa(req: TwoFARequest):
+    code = str(random.randint(100000, 999999))
+    twofa_codes[req.email] = {"code": code, "timestamp": time.time()}
+
+    # در پروژه واقعی اینجا ایمیل ارسال میشه
+    print(f"2FA code for {req.email}: {code}")
+
+    return {"status": "2fa_sent"}
+
+@router.post("/2fa/verify")
+async def verify_2fa(req: TwoFAVerify):
+    entry = twofa_codes.get(req.email)
+    if not entry or entry["code"] != req.code:
+        raise HTTPException(status_code=400, detail="Invalid 2FA code")
+
+    if time.time() - entry["timestamp"] > 120:  # 2 دقیقه اعتبار
+        raise HTTPException(status_code=400, detail="Code expired")
+
+    return {"status": "2fa_verified", "token": "FAKE_JWT_TOKEN_FOR_TEST"}
+data class TwoFARequest(val email: String)
+data class TwoFAResponse(val status: String)
+data class TwoFAVerifyRequest(val email: String, val code: String)
+data class TwoFAVerifyResponse(val status: String, val token: String?)
+
+interface ApiService {
+    @POST("/auth/2fa/request")
+    fun request2FA(@Body req: TwoFARequest): Call<TwoFAResponse>
+
+    @POST("/auth/2fa/verify")
+    fun verify2FA(@Body req: TwoFAVerifyRequest): Call<TwoFAVerifyResponse>
+}
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.data.ApiClient
+import com.example.digitalsecurity.data.TwoFAVerifyRequest
+import com.example.digitalsecurity.data.TwoFAVerifyResponse
+import com.example.digitalsecurity.util.Logger
+import com.example.digitalsecurity.util.SecureStorage
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+
+class TwoFAActivity : AppCompatActivity() {
+
+    private lateinit var codeInput: EditText
+    private lateinit var verifyButton: Button
+    private lateinit var email: String
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_twofa)
+
+        codeInput = findViewById(R.id.inputCode)
+        verifyButton = findViewById(R.id.btnVerify)
+        email = intent.getStringExtra("email") ?: ""
+
+        verifyButton.setOnClickListener {
+            val code = codeInput.text.toString()
+            if (code.length != 6) {
+                Toast.makeText(this, "Enter 6-digit code", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val req = TwoFAVerifyRequest(email, code)
+            ApiClient.instance.verify2FA(req).enqueue(object : Callback<TwoFAVerifyResponse> {
+                override fun onResponse(call: Call<TwoFAVerifyResponse>, response: Response<TwoFAVerifyResponse>) {
+                    if (response.isSuccessful && response.body()?.status == "2fa_verified") {
+                        val token = response.body()?.token ?: ""
+                        SecureStorage.saveToken(this@TwoFAActivity, token)
+                        SecureStorage.saveEmail(this@TwoFAActivity, email)
+                        Logger.logEvent(email, "2FA verification successful")
+                        startActivity(Intent(this@TwoFAActivity, ProfileActivity::class.java))
+                        finish()
+                    } else {
+                        Toast.makeText(this@TwoFAActivity, "Invalid or expired code", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                override fun onFailure(call: Call<TwoFAVerifyResponse>, t: Throwable) {
+                    Toast.makeText(this@TwoFAActivity, "Network error: ${t.message}", Toast.LENGTH_SHORT).show()
+                }
+            })
+        }
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:text="Enter your 2FA code"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp"
+        android:layout_marginBottom="16dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <EditText
+        android:id="@+id/inputCode"
+        android:hint="6-digit code"
+        android:textColor="#FFFFFF"
+        android:inputType="number"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"/>
+
+    <Button
+        android:id="@+id/btnVerify"
+        android:text="Verify Code"
+        android:backgroundTint="#0078D7"
+        android:textColor="#FFFFFF"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+ApiClient.instance.request2FA(TwoFARequest(email))
+    .enqueue(object : Callback<TwoFAResponse> {
+        override fun onResponse(call: Call<TwoFAResponse>, response: Response<TwoFAResponse>) {
+            if (response.isSuccessful && response.body()?.status == "2fa_sent") {
+                Toast.makeText(this@LoginActivity, "2FA code sent!", Toast.LENGTH_SHORT).show()
+                val intent = Intent(this@LoginActivity, TwoFAActivity::class.java)
+                intent.putExtra("email", email)
+                startActivity(intent)
+            } else {
+                Toast.makeText(this@LoginActivity, "Failed to request 2FA", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        override fun onFailure(call: Call<TwoFAResponse>, t: Throwable) {
+            Toast.makeText(this@LoginActivity, "Network error: ${t.message}", Toast.LENGTH_SHORT).show()
+        }
+    })
+import base64, hmac, hashlib, time, os
+from fastapi.responses import JSONResponse
+
+# ایجاد Secret برای هر کاربر
+user_secrets = {}
+
+def generate_totp(secret: str, interval: int = 30) -> str:
+    counter = int(time.time() // interval)
+    key = base64.b32decode(secret, True)
+    msg = counter.to_bytes(8, 'big')
+    h = hmac.new(key, msg, hashlib.sha1).digest()
+    o = h[19] & 15
+    token = (int.from_bytes(h[o:o+4], 'big') & 0x7fffffff) % 1000000
+    return f"{token:06d}"
+
+@router.post("/2fa/setup")
+async def setup_2fa(req: TwoFARequest):
+    secret = base64.b32encode(os.urandom(10)).decode('utf-8')
+    user_secrets[req.email] = secret
+    # در اپ واقعی، QR Code هم فرستاده می‌شود
+    return {"secret": secret}
+
+@router.post("/2fa/verify_totp")
+async def verify_totp(req: TwoFAVerify):
+    secret = user_secrets.get(req.email)
+    if not secret:
+        raise HTTPException(status_code=400, detail="2FA not configured")
+    expected = generate_totp(secret)
+    if req.code != expected:
+        raise HTTPException(status_code=400, detail="Invalid code")
+    return JSONResponse({"status": "2fa_verified", "token": "REAL_JWT_TOKEN"})
+implementation "de.taimos:totp:1.0"
+package com.example.digitalsecurity.util
+
+import android.util.Base64
+import java.lang.Math.pow
+import java.nio.ByteBuffer
+import java.util.*
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import kotlin.experimental.and
+
+object TOTPGenerator {
+
+    fun generateTOTP(secret: String, interval: Long = 30L): String {
+        val keyBytes = Base64.decode(secret, Base64.DEFAULT)
+        val counter = (System.currentTimeMillis() / 1000L) / interval
+        val data = ByteBuffer.allocate(8).putLong(counter).array()
+
+        val mac = Mac.getInstance("HmacSHA1")
+        mac.init(SecretKeySpec(keyBytes, "HmacSHA1"))
+        val hash = mac.doFinal(data)
+        val offset = (hash[hash.size - 1] and 0xF).toInt()
+        val truncatedHash = hash.copyOfRange(offset, offset + 4)
+
+        var code = ByteBuffer.wrap(truncatedHash).int and 0x7FFFFFFF
+        code %= pow(10.0, 6.0).toInt()
+
+        return String.format(Locale.US, "%06d", code)
+    }
+}
+package com.example.digitalsecurity
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.data.ApiClient
+import com.example.digitalsecurity.data.TwoFARequest
+import com.example.digitalsecurity.util.SecureStorage
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+
+class Setup2FAActivity : AppCompatActivity() {
+
+    private lateinit var secretText: TextView
+    private lateinit var generateButton: Button
+    private lateinit var email: String
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_setup_2fa)
+
+        secretText = findViewById(R.id.txtSecret)
+        generateButton = findViewById(R.id.btnGenerate)
+        email = SecureStorage.getEmail(this) ?: "user@example.com"
+
+        generateButton.setOnClickListener {
+            ApiClient.instance.request2FA(TwoFARequest(email)).enqueue(object : Callback<Map<String, String>> {
+                override fun onResponse(call: Call<Map<String, String>>, response: Response<Map<String, String>>) {
+                    val secret = response.body()?.get("secret")
+                    if (secret != null) {
+                        SecureStorage.saveToken(this@Setup2FAActivity, secret)
+                        secretText.text = "Your Secret:\n$secret"
+                        Toast.makeText(this@Setup2FAActivity, "2FA Secret Saved!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@Setup2FAActivity, "Failed to get secret", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                override fun onFailure(call: Call<Map<String, String>>, t: Throwable) {
+                    Toast.makeText(this@Setup2FAActivity, "Network error: ${t.message}", Toast.LENGTH_SHORT).show()
+                }
+            })
+        }
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:text="Setup Two-Factor Authentication"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp"
+        android:layout_marginBottom="16dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <Button
+        android:id="@+id/btnGenerate"
+        android:text="Generate 2FA Secret"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:backgroundTint="#0078D7"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="16dp"/>
+
+    <TextView
+        android:id="@+id/txtSecret"
+        android:textColor="#00FFCC"
+        android:textSize="16sp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+package com.example.digitalsecurity.util
+
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+
+object QRCodeGenerator {
+    fun generateQR(text: String, size: Int = 500): Bitmap {
+        val writer = QRCodeWriter()
+        val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, size, size)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
+        for (x in 0 until size) {
+            for (y in 0 until size) {
+                bmp.setPixel(x, y, if (bitMatrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            }
+        }
+        return bmp
+    }
+}
+package com.example.digitalsecurity
+
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.QRCodeGenerator
+import com.example.digitalsecurity.util.SecureStorage
+
+class ShowQRCodeActivity : AppCompatActivity() {
+
+    private lateinit var qrImageView: ImageView
+    private lateinit var infoText: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_show_qr)
+
+        qrImageView = findViewById(R.id.imgQRCode)
+        infoText = findViewById(R.id.txtInfo)
+
+        val email = SecureStorage.getEmail(this) ?: "user@example.com"
+        val secret = SecureStorage.getToken(this) ?: "NO_SECRET"
+        val otpAuthUrl = "otpauth://totp/DigitalSecurity:$email?secret=$secret&issuer=DigitalSecurity"
+
+        infoText.text = "Scan this QR in Google Authenticator\n\n$email"
+
+        val qrBitmap: Bitmap = QRCodeGenerator.generateQR(otpAuthUrl)
+        qrImageView.setImageBitmap(qrBitmap)
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="16dp"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/txtInfo"
+        android:text="Scan the QR below"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:gravity="center"
+        android:layout_marginBottom="24dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+
+    <ImageView
+        android:id="@+id/imgQRCode"
+        android:layout_width="300dp"
+        android:layout_height="300dp"
+        android:layout_marginBottom="20dp"/>
+
+</LinearLayout>
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.zxing.integration.android.IntentIntegrator
+import com.example.digitalsecurity.util.SecureStorage
+
+class ScanQRCodeActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val integrator = IntentIntegrator(this)
+        integrator.setPrompt("Scan 2FA QR Code")
+        integrator.setBeepEnabled(true)
+        integrator.setOrientationLocked(false)
+        integrator.initiateScan()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
+        if (result != null && result.contents != null) {
+            val content = result.contents
+            val secretRegex = "secret=([A-Z0-9]+)".toRegex()
+            val match = secretRegex.find(content)
+            val secret = match?.groupValues?.get(1)
+            if (secret != null) {
+                SecureStorage.saveToken(this, secret)
+                Toast.makeText(this, "Secret saved securely!", Toast.LENGTH_LONG).show()
+                finish()
+            } else {
+                Toast.makeText(this, "Invalid QR format", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+}
+package com.example.digitalsecurity
+
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.SecureStorage
+import com.example.digitalsecurity.util.TOTPGenerator
+import java.util.*
+
+class TOTPDisplayActivity : AppCompatActivity() {
+
+    private lateinit var codeView: TextView
+    private lateinit var timerView: TextView
+    private lateinit var progressBar: ProgressBar
+    private var timer: CountDownTimer? = null
+    private val interval = 30 // مدت زمان هر کد (ثانیه)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_totp_display)
+
+        codeView = findViewById(R.id.txtCode)
+        timerView = findViewById(R.id.txtTimer)
+        progressBar = findViewById(R.id.progressBar)
+        progressBar.max = interval
+
+        startTOTPUpdater()
+    }
+
+    private fun startTOTPUpdater() {
+        updateCode()
+        startCountdown()
+    }
+
+    private fun updateCode() {
+        val secret = SecureStorage.getToken(this)
+        if (secret != null) {
+            val code = TOTPGenerator.generateTOTP(secret)
+            codeView.text = code
+        } else {
+            codeView.text = "No secret"
+        }
+    }
+
+    private fun startCountdown() {
+        val timeRemaining = interval - ((System.currentTimeMillis() / 1000L) % interval).toInt()
+
+        timer?.cancel()
+        progressBar.progress = timeRemaining
+        timerView.text = "$timeRemaining s"
+
+        timer = object : CountDownTimer(timeRemaining * 1000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val secondsLeft = (millisUntilFinished / 1000).toInt()
+                timerView.text = "$secondsLeft s"
+                progressBar.progress = secondsLeft
+            }
+
+            override fun onFinish() {
+                updateCode()
+                startCountdown()
+            }
+        }.start()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        timer?.cancel()
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="#101820"
+    android:padding="32dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:text="Your TOTP Code"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp"
+        android:layout_marginBottom="12dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <TextView
+        android:id="@+id/txtCode"
+        android:text="000000"
+        android:textColor="#00FFCC"
+        android:textSize="36sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="20dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <ProgressBar
+        android:id="@+id/progressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="250dp"
+        android:layout_height="10dp"
+        android:progress="30"
+        android:indeterminate="false"
+        android:progressTint="#00FFCC"
+        android:backgroundTint="#333333"
+        android:layout_marginBottom="8dp"/>
+
+    <TextView
+        android:id="@+id/txtTimer"
+        android:text="30 s"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.appbar.MaterialToolbar
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/topAppBar"
+    android:layout_width="match_parent"
+    android:layout_height="?attr/actionBarSize"
+    android:background="#0D141A"
+    android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar"
+    android:titleTextColor="#00FFCC"
+    android:navigationIconTint="#00FFCC"
+    android:title="Digital Security"/>
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#0D141A"/>
+    <stroke android:color="#00FFCC" android:width="2dp"/>
+    <corners android:radius="12dp"/>
+</shape>
+<Button
+    android:id="@+id/btnLogin"
+    android:text="Login Securely"
+    android:background="@drawable/btn_security"
+    android:textColor="#00FFCC"
+    android:padding="12dp"
+    android:textStyle="bold"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"/>
+<?xml version="1.0" encoding="utf-8"?>
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromAlpha="0.0"
+    android:toAlpha="1.0"
+    android:duration="800"/>
+override fun onResume() {
+    super.onResume()
+    val anim = AnimationUtils.loadAnimation(this, R.anim.fade_in)
+    findViewById<View>(android.R.id.content).startAnimation(anim)
+}
+<resources>
+    <color name="security_bg">#101820</color>
+    <color name="security_primary">#00FFCC</color>
+    <color name="security_secondary">#0078D7</color>
+    <color name="security_text">#FFFFFF</color>
+    <color name="security_gray">#888888</color>
+</resources>
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.Logger
+import com.example.digitalsecurity.util.SecureStorage
+
+class DashboardActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_dashboard)
+
+        val email = SecureStorage.getEmail(this) ?: "Guest"
+        findViewById<TextView>(R.id.txtWelcome).text = "Welcome, $email"
+
+        findViewById<TextView>(R.id.cardProfile).setOnClickListener {
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
+
+        findViewById<TextView>(R.id.card2FA).setOnClickListener {
+            startActivity(Intent(this, TOTPDisplayActivity::class.java))
+        }
+
+        findViewById<TextView>(R.id.cardLogs).setOnClickListener {
+            startActivity(Intent(this, LogsActivity::class.java))
+        }
+
+        findViewById<TextView>(R.id.cardStatus).setOnClickListener {
+            Logger.logEvent(email, "Checked server status")
+            startActivity(Intent(this, ServerStatusActivity::class.java))
+        }
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical"
+    android:background="#101820"
+    android:padding="16dp"
+    android:gravity="center"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/txtWelcome"
+        android:text="Welcome, User"
+        android:textColor="#00FFCC"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="20dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center">
+
+        <TextView
+            android:id="@+id/cardProfile"
+            style="@style/DashboardCard"
+            android:text="👤  Profile"/>
+
+        <TextView
+            android:id="@+id/card2FA"
+            style="@style/DashboardCard"
+            android:text="🔑  Two-Factor Auth"/>
+
+        <TextView
+            android:id="@+id/cardLogs"
+            style="@style/DashboardCard"
+            android:text="📜  Security Logs"/>
+
+        <TextView
+            android:id="@+id/cardStatus"
+            style="@style/DashboardCard"
+            android:text="🛰️  Server Status"/>
+    </LinearLayout>
+</LinearLayout>
+<style name="DashboardCard">
+    <item name="android:background">@drawable/btn_security</item>
+    <item name="android:textColor">#00FFCC</item>
+    <item name="android:textSize">18sp</item>
+    <item name="android:padding">16dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:layout_marginBottom">12dp</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+</style>
+package com.example.digitalsecurity
+
+import android.os.Bundle
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.data.ApiClient
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+
+class ServerStatusActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_server_status)
+
+        val statusText = findViewById<TextView>(R.id.txtServerStatus)
+        ApiClient.instance.getUserInfo("dummy").enqueue(object : Callback<Any> {
+            override fun onResponse(call: Call<Any>, response: Response<Any>) {
+                statusText.text = if (response.isSuccessful)
+                    "✅ Server is Online"
+                else "⚠️ Server Error: ${response.code()}"
+            }
+
+            override fun onFailure(call: Call<Any>, t: Throwable) {
+                statusText.text = "❌ Cannot connect: ${t.message}"
+            }
+        })
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="#101820"
+    android:padding="32dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/txtServerStatus"
+        android:text="Checking server..."
+        android:textColor="#00FFCC"
+        android:textSize="18sp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+package com.example.digitalsecurity.util
+
+import android.content.Context
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKeys
+import java.util.concurrent.TimeUnit
+
+object SubscriptionManager {
+
+    private const val PREFS_NAME = "subscription_prefs"
+    private const val KEY_START_TIME = "start_time"
+    private const val KEY_DURATION = "duration_days"
+
+    private fun prefs(context: Context) = EncryptedSharedPreferences.create(
+        PREFS_NAME,
+        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+        context,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
+    fun activateSubscription(context: Context, days: Int) {
+        val now = System.currentTimeMillis()
+        prefs(context).edit().apply {
+            putLong(KEY_START_TIME, now)
+            putInt(KEY_DURATION, days)
+            apply()
+        }
+    }
+
+    fun isSubscriptionActive(context: Context): Boolean {
+        val prefs = prefs(context)
+        val startTime = prefs.getLong(KEY_START_TIME, 0)
+        val duration = prefs.getInt(KEY_DURATION, 0)
+        if (startTime == 0L || duration == 0) return false
+        val expiryTime = startTime + TimeUnit.DAYS.toMillis(duration.toLong())
+        return System.currentTimeMillis() < expiryTime
+    }
+
+    fun getRemainingDays(context: Context): Int {
+        val prefs = prefs(context)
+        val startTime = prefs.getLong(KEY_START_TIME, 0)
+        val duration = prefs.getInt(KEY_DURATION, 0)
+        if (startTime == 0L) return 0
+        val expiryTime = startTime + TimeUnit.DAYS.toMillis(duration.toLong())
+        val remainingMillis = expiryTime - System.currentTimeMillis()
+        return if (remainingMillis > 0)
+            (remainingMillis / TimeUnit.DAYS.toMillis(1)).toInt()
+        else 0
+    }
+
+    fun cancelSubscription(context: Context) {
+        prefs(context).edit().clear().apply()
+    }
+}
+package com.example.digitalsecurity
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.SubscriptionManager
+
+class SubscriptionActivity : AppCompatActivity() {
+
+    private lateinit var statusText: TextView
+    private lateinit var activateButton: Button
+    private lateinit var cancelButton: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_subscription)
+
+        statusText = findViewById(R.id.txtStatus)
+        activateButton = findViewById(R.id.btnActivate)
+        cancelButton = findViewById(R.id.btnCancel)
+
+        updateStatus()
+
+        activateButton.setOnClickListener {
+            SubscriptionManager.activateSubscription(this, 7)
+            updateStatus()
+        }
+
+        cancelButton.setOnClickListener {
+            SubscriptionManager.cancelSubscription(this)
+            updateStatus()
+        }
+    }
+
+    private fun updateStatus() {
+        if (SubscriptionManager.isSubscriptionActive(this)) {
+            val daysLeft = SubscriptionManager.getRemainingDays(this)
+            statusText.text = "✅ Subscription active — $daysLeft days left"
+        } else {
+            statusText.text = "❌ No active subscription"
+        }
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/txtStatus"
+        android:text="Checking subscription..."
+        android:textColor="#00FFCC"
+        android:textSize="18sp"
+        android:layout_marginBottom="24dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <Button
+        android:id="@+id/btnActivate"
+        android:text="Activate 7-Day Subscription"
+        android:backgroundTint="#0078D7"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="12dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+
+    <Button
+        android:id="@+id/btnCancel"
+        android:text="Cancel Subscription"
+        android:backgroundTint="#FF3B30"
+        android:textColor="#FFFFFF"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+</LinearLayout>
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.Logger
+import com.example.digitalsecurity.util.SecureStorage
+import com.example.digitalsecurity.util.SubscriptionManager
+
+class DashboardActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_dashboard)
+
+        val email = SecureStorage.getEmail(this) ?: "Guest"
+        findViewById<TextView>(R.id.txtWelcome).text = "Welcome, $email"
+
+        val subscriptionActive = SubscriptionManager.isSubscriptionActive(this)
+
+        // دسترسی به پروفایل (فقط با اشتراک فعال)
+        findViewById<TextView>(R.id.cardProfile).setOnClickListener {
+            if (subscriptionActive) {
+                startActivity(Intent(this, ProfileActivity::class.java))
+            } else {
+                Toast.makeText(this, "⚠️ You need an active subscription!", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        // بخش 2FA
+        findViewById<TextView>(R.id.card2FA).setOnClickListener {
+            if (subscriptionActive) {
+                startActivity(Intent(this, TOTPDisplayActivity::class.java))
+            } else {
+                Toast.makeText(this, "🔒 Upgrade to access 2FA features", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        // بخش لاگ‌ها
+        findViewById<TextView>(R.id.cardLogs).setOnClickListener {
+            if (subscriptionActive) {
+                startActivity(Intent(this, LogsActivity::class.java))
+            } else {
+                Toast.makeText(this, "🔒 Only Pro users can view logs", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        // وضعیت سرور (همه می‌تونن)
+        findViewById<TextView>(R.id.cardStatus).setOnClickListener {
+            startActivity(Intent(this, ServerStatusActivity::class.java))
+        }
+
+        // اشتراک
+        findViewById<TextView>(R.id.cardSubscription).setOnClickListener {
+            startActivity(Intent(this, SubscriptionActivity::class.java))
+        }
+
+        // نمایش وضعیت اشتراک در پایین صفحه
+        val subStatusView = findViewById<TextView>(R.id.txtSubscriptionStatus)
+        subStatusView.text = if (subscriptionActive) {
+            val days = SubscriptionManager.getRemainingDays(this)
+            "💎 Subscription active — $days days left"
+        } else {
+            "🚫 No active subscription"
+        }
+    }
+}
+<TextView
+    android:id="@+id/txtSubscriptionStatus"
+    android:text="Checking subscription..."
+    android:textColor="#BBBBBB"
+    android:textSize="14sp"
+    android:layout_marginTop="16dp"
+    android:gravity="center"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"/>
+val confetti = findViewById<TextView>(R.id.txtConfetti)
+confetti.visibility = View.VISIBLE
+confetti.animate()
+    .alpha(1f)
+    .setDuration(800)
+    .withEndAction {
+        confetti.animate().alpha(0f).setDuration(800).start()
+    }
+    .start()
+<TextView
+    android:id="@+id/txtConfetti"
+    android:text="🎉 Subscription Activated!"
+    android:textColor="#FFD700"
+    android:textSize="20sp"
+    android:alpha="0"
+    android:layout_marginTop="16dp"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"/>
+package com.example.digitalsecurity
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import com.example.digitalsecurity.util.Logger
+import com.example.digitalsecurity.util.SecureStorage
+import com.example.digitalsecurity.util.SubscriptionManager
+
+class SettingsActivity : AppCompatActivity() {
+
+    private lateinit var switchNotifications: Switch
+    private lateinit var switchTheme: Switch
+    private lateinit var clearLogsButton: Button
+    private lateinit var clearDataButton: Button
+    private lateinit var appVersionText: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_settings)
+
+        switchNotifications = findViewById(R.id.switchNotifications)
+        switchTheme = findViewById(R.id.switchTheme)
+        clearLogsButton = findViewById(R.id.btnClearLogs)
+        clearDataButton = findViewById(R.id.btnClearData)
+        appVersionText = findViewById(R.id.txtVersion)
+
+        // وضعیت اولیه سوییچ‌ها
+        switchNotifications.isChecked = getSharedPreferences("settings", MODE_PRIVATE)
+            .getBoolean("notifications", true)
+
+        switchTheme.isChecked = getSharedPreferences("settings", MODE_PRIVATE)
+            .getBoolean("pro_theme", false)
+
+        // اعمال تغییرات
+        switchNotifications.setOnCheckedChangeListener { _, isChecked ->
+            getSharedPreferences("settings", MODE_PRIVATE).edit()
+                .putBoolean("notifications", isChecked).apply()
+            Toast.makeText(this, if (isChecked) "🔔 Notifications ON" else "🔕 Notifications OFF", Toast.LENGTH_SHORT).show()
+        }
+
+        switchTheme.setOnCheckedChangeListener { _, isChecked ->
+            getSharedPreferences("settings", MODE_PRIVATE).edit()
+                .putBoolean("pro_theme", isChecked).apply()
+            Toast.makeText(this, "🎨 Theme will apply after restart", Toast.LENGTH_SHORT).show()
+        }
+
+        clearLogsButton.setOnClickListener {
+            deleteFile("security_log.txt")
+            Toast.makeText(this, "🧹 Logs cleared", Toast.LENGTH_SHORT).show()
+        }
+
+        clearDataButton.setOnClickListener {
+            SecureStorage.clear(this)
+            SubscriptionManager.cancelSubscription(this)
+            Toast.makeText(this, "⚠️ All data erased!", Toast.LENGTH_LONG).show()
+        }
+
+        appVersionText.text = "DigitalSecurity v1.0"
+    }
+}
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="#101820"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:text="⚙️  App Settings"
+            android:textColor="#00FFCC"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <Switch
+            android:id="@+id/switchNotifications"
+            android:text="Enable Security Notifications"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="12dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"/>
+
+        <Switch
+            android:id="@+id/switchTheme"
+            android:text="Use Pro Theme (Gold)"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="24dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"/>
+
+        <Button
+            android:id="@+id/btnClearLogs"
+            android:text="🧹 Clear Logs"
+            android:backgroundTint="#0078D7"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="12dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"/>
+
+        <Button
+            android:id="@+id/btnClearData"
+            android:text="⚠️  Erase All Secure Data"
+            android:backgroundTint="#FF3B30"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="24dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"/>
+
+        <TextView
+            android:id="@+id/txtVersion"
+            android:text="Version 1.0"
+            android:textColor="#888888"
+            android:gravity="center"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"/>
+    </LinearLayout>
+</ScrollView>
